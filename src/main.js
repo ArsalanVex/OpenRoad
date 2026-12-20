@@ -102,7 +102,7 @@ function animate(now){
  yaw+=steer*speed*.0065*selected.handling*dt;
  car.rotation.y=yaw;car.position.x+=Math.sin(yaw)*speed*dt;car.position.z+=Math.cos(yaw)*speed*dt;
  wheels.forEach(w=>w.rotation.x+=speed*dt*1.7);
- const desiredPos,desiredLook;
+ let desiredPos,desiredLook;
  if(cockpit){desiredPos=cockpitAnchor.getWorldPosition(new THREE.Vector3());desiredLook=desiredPos.clone().add(new THREE.Vector3(Math.sin(yaw),-.02,Math.cos(yaw)).multiplyScalar(15));}
  else{desiredPos=car.position.clone().add(new THREE.Vector3(-Math.sin(yaw)*7,3.2,-Math.cos(yaw)*7));desiredLook=car.position.clone().add(new THREE.Vector3(0,1,0));}
  camera.position.lerp(desiredPos,1-Math.exp(-dt*8));camera.lookAt(desiredLook);
