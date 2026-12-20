@@ -1,0 +1,11 @@
+{
+  "name": "Open Road",
+  "short_name": "OpenRoad",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#07131c",
+  "theme_color": "#07131c",
+  "orientation": "landscape",
+  "description": "Mobile open-world driving prototype",
+  "icons": []
+}
