@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#07131c"><meta name="description" content="Open Road - mobile open world driving prototype">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>Open Road | رانندگی آزاد</title>
+<style>
+:root{--bg:#07131c;--panel:rgba(5,15,23,.91);--line:rgba(255,255,255,.14);--accent:#24c4a4;--gold:#e4b85c}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bb8c2;color:#fff;font-family:Tahoma,Arial,sans-serif;touch-action:none}canvas{display:block;width:100%;height:100%}
+#game{position:fixed;inset:0}#hud{position:absolute;inset:0;pointer-events:none}.top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.pill{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:9px 13px;font-size:12px;backdrop-filter:blur(12px)}button,select{font:inherit;color:#fff;background:#173442;border:1px solid var(--line);border-radius:12px;padding:12px 15px}button{cursor:pointer;touch-action:manipulation}button:active{transform:scale(.97);background:#236052}.iconbtn{pointer-events:auto;font-size:18px;padding:9px 13px}.bottom{position:absolute;bottom:15px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:end}.cluster{display:flex;gap:9px;align-items:end;pointer-events:auto}.pedal{width:72px;height:72px;border-radius:50%;font-weight:bold;background:rgba(4,20,29,.78);border:1px solid #ffffff44}.pedal.gas{background:rgba(19,120,93,.85)}.pedal.brake{background:rgba(150,65,48,.85)}.steer{width:62px;height:62px;border-radius:50%;background:rgba(4,20,29,.78);font-size:23px}.panel{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(2,8,13,.58);backdrop-filter:blur(8px);pointer-events:auto}.card{width:min(520px,100%);max-height:88vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 20px 70px #0008}.brand{font-size:28px;letter-spacing:2px;color:var(--accent);font-weight:900}.sub{color:#a9bdc7;font-size:13px;line-height:1.8}.row{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:13px 0}.row label{font-size:14px;color:#dce7eb}.row select{min-width:52%;max-width:62%}.primary{background:linear-gradient(120deg,#168b79,#176b85);border:0;font-weight:bold}.wide{width:100%;margin-top:10px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:15px 0}.choice{padding:14px 8px;text-align:center;background:#102631;border:1px solid var(--line);border-radius:13px}.choice.active{border-color:var(--accent);background:#123d3a}.hidden{display:none!important}.hint{font-size:11px;color:#9eb0ba;text-align:center;margin-top:12px}.speed{font-size:20px;font-weight:bold;color:#fff}.small{font-size:11px;color:#a8bac2}
+@media(min-width:800px){.pedal{width:88px;height:88px}.steer{width:72px;height:72px}.card{padding:28px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div class="top">
+  <div class="pill"><div class="speed"><span id="speed">0</span> <small>km/h</small></div><div class="small" id="carname">Auron S4 Sport</div></div>
+  <div style="display:flex;gap:7px;pointer-events:auto"><button class="iconbtn" id="cameraBtn">◉</button><button class="iconbtn" id="menuBtn">☰</button></div>
+ </div>
+ <div class="bottom">
+  <div class="cluster"><button class="steer" id="left">◀</button><button class="steer" id="right">▶</button></div>
+  <div class="cluster"><button class="pedal brake" id="brake">ترمز</button><button class="pedal gas" id="gas">گاز ▲</button></div>
+ </div>
+</div>
+<div class="panel" id="mainPanel"><div class="card">
+ <div class="brand">OPEN ROAD</div><h2>رانندگی آزاد</h2><p class="sub">یک شهر بزرگ برای گشت‌وگذار؛ ماشینت را انتخاب کن و به جاده بزن.</p>
+ <button class="primary wide" id="driveBtn">شروع رانندگی</button><button class="wide" id="garageBtn">گاراژ و انتخاب خودرو</button><button class="wide" id="settingsBtn">تنظیمات بازی</button>
+ <p class="hint">نسخه آزمایشی موبایل · برای حرکت از دکمه‌های پایین استفاده کن</p>
+ </div></div>
+<div class="panel" id="garagePanel"><div class="card">
+ <h2>گاراژ</h2><p class="sub">اول برند را انتخاب کن؛ سپس مدل‌های همان برند نمایش داده می‌شوند.</p>
+ <div class="row"><label>برند خودرو</label><select id="brand"></select></div>
+ <div class="row"><label>مدل خودرو</label><select id="model"></select></div>
+ <div class="grid" id="carStats"></div>
+ <button class="primary wide" id="selectCar">انتخاب خودرو و رانندگی</button><button class="wide back">بازگشت</button>
+ </div></div>
+<div class="panel" id="settingsPanel"><div class="card">
+ <h2>تنظیمات</h2>
+ <div class="row"><label>کیفیت گرافیک</label><select id="quality"><option value="low">پایین</option><option value="medium" selected>متوسط</option><option value="high">بالا</option><option value="ultra">عالی</option></select></div>
+ <div class="row"><label>فریم‌ریت هدف</label><select id="fps"><option value="30">پایین · 30</option><option value="60" selected>متوسط · 60</option><option value="90">بالا · 90</option></select></div>
+ <p class="sub">فریم‌ریت واقعی به توان گوشی و مرورگر بستگی دارد. کیفیت بالاتر ممکن است روی گوشی‌های ضعیف باعث افت سرعت شود.</p>
+ <button class="primary wide" id="applySettings">اعمال تنظیمات</button><button class="wide back">بازگشت</button>
+ </div></div>
+<script type="module" src="./src/main.js"></script>
+</body></html>
