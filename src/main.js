@@ -83,14 +83,28 @@ document.querySelectorAll('.chip[data-group]').forEach(b=>b.onclick=()=>{const g
 $('#enterDrive').onclick=()=>{closePanels();isDriving=true;cockpit=true;$('#driveHud').style.display='block';applyEnvironment();if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});};
 $('#cameraBtn').onclick=()=>cockpit=!cockpit;$('#pauseBtn').onclick=()=>openPanel('#mainPanel');$('#resetBtn').onclick=()=>{carGroup.position.set(0,0,0);carGroup.rotation.y=0;yaw=0;speed=0;};
 function applyEnvironment(){const night=config.time==='night';sun.intensity=night?.22:2.3;hemi.intensity=night?.35:2.1;scene.background=new THREE.Color(night?0x101a2d:config.weather==='fog'?0xb4bdc0:config.weather==='rain'?0x566879:config.weather==='snow'?0xbac7d1:0x9dbdc9);scene.fog.color.copy(scene.background);scene.fog.near=config.weather==='fog'?30:160;scene.fog.far=config.weather==='fog'?240:850;$('#driveNotice').textContent=(config.traffic==='on'?'ترافیک روشن':'ترافیک خاموش')+' · '+({sun:'آفتابی',rain:'بارانی',snow:'برفی',fog:'مه‌آلود'}[config.weather])+' · '+(night?'شب':'روز');rebuildWeather();rebuildTraffic();}
-const colors=['#e7e9ec','#111315','#c52222','#1757a5','#f0c51e','#1e824c','#777b80','#f07824','#7b3a94'];
-function fillSwatches(id,arr,callback){const el=$(id);el.innerHTML='';arr.forEach((c,i)=>{const b=document.createElement('button');b.className='swatch';b.style.background=c;b.title=c;b.onclick=()=>{el.querySelectorAll('.swatch').forEach(x=>x.style.outline='none');b.style.outline='3px solid #ff9a19';callback(c);};el.append(b);if(i===0)b.click();});}
-fillSwatches('#paintSwatches',colors,c=>custom.paint=c);fillSwatches('#rimSwatches',['#d5d8db','#111315','#d7a72b','#a52b2b','#2872a9'],c=>custom.rim=c);
-document.querySelectorAll('[data-glass]').forEach(b=>b.onclick=()=>{custom.glass=b.dataset.glass;document.querySelectorAll('[data-glass]').forEach(x=>x.classList.toggle('active',x===b));});
-document.querySelectorAll('[data-rim]').forEach(b=>b.onclick=()=>{custom.rimStyle=b.dataset.rim;document.querySelectorAll('[data-rim]').forEach(x=>x.classList.toggle('active',x===b));});
-document.querySelectorAll('[data-light]').forEach(b=>b.onclick=()=>{custom.light=b.dataset.light;document.querySelectorAll('[data-light]').forEach(x=>x.classList.toggle('active',x===b));});
-$('#rideHeight').oninput=e=>custom.height=Number(e.target.value)/100;
-$('#saveCustom').onclick=()=>{carGroup.position.y=custom.height;applyCustom();openPanel('#mainPanel');};
+let activeCustomPick='paint';
+const customLabels={paint:'رنگ بدنه',glass:'رنگ شیشه',rim:'رنگ رینگ',light:'رنگ چراغ',plate:'رنگ پلاک',height:'ارتفاع خودرو'};
+const freePicker=$('#freeColorPicker'),control=$('#customControls'),controlBody=$('#customControlBody');
+function refreshCustomPreview(){if(loadedCar){loadedCar.traverse(o=>{if(o.isMesh)makeVertexPaint(o);});}addRimDecor(carGroup);}
+function showCustomControl(key){
+ activeCustomPick=key;$('#customControlTitle').textContent=customLabels[key]||'شخصی‌سازی';control.classList.add('open');controlBody.innerHTML='';
+ if(key==='height'){
+  const wrap=document.createElement('div');wrap.style.width='100%';wrap.innerHTML='<label style="display:block;margin-bottom:8px">تنظیم ارتفاع خودرو</label><input class="custom-range" id="customHeightRange" type="range" min="-20" max="20" value="'+Math.round(custom.height*100)+'"><span id="heightValue">'+Math.round(custom.height*100)+'%</span>';
+  controlBody.append(wrap);wrap.querySelector('input').oninput=e=>{custom.height=Number(e.target.value)/100;$('#heightValue').textContent=e.target.value+'%';carGroup.position.y=custom.height;};return;
+ }
+ if(key==='rim'){
+  const style=document.createElement('div');style.style.display='flex';style.style.gap='8px';style.innerHTML='<button class="free-color-btn" data-style="sport">اسپرت</button><button class="free-color-btn" data-style="multi">چندپره</button><button class="free-color-btn" data-style="classic">کلاسیک</button>';
+  style.querySelectorAll('button').forEach(b=>b.onclick=()=>{custom.rimStyle=b.dataset.style;refreshCustomPreview();});controlBody.append(style);
+ }
+ const pick=document.createElement('button');pick.className='free-color-btn';pick.textContent='🎨 انتخاب هر رنگ دلخواه';pick.onclick=()=>{freePicker.value=custom[key]||'#ffffff';freePicker.click();};controlBody.append(pick);
+ const current=document.createElement('span');current.textContent='رنگ فعلی: '+(custom[key]||'#ffffff');current.style.color='#fff';current.style.fontSize='12px';controlBody.append(current);
+}
+document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>showCustomControl(b.dataset.pick));
+$('#closeCustomControls').onclick=()=>control.classList.remove('open');
+freePicker.oninput=e=>{custom[activeCustomPick]=e.target.value;refreshCustomPreview();showCustomControl(activeCustomPick);};
+$('#rideHeight')?.addEventListener('input',e=>custom.height=Number(e.target.value)/100);
+$('#saveCustom').onclick=()=>{carGroup.position.y=custom.height;refreshCustomPreview();openPanel('#mainPanel');};
 function refreshUpgrades(){for(const k of Object.keys(upgrades))$('#'+k+'Level').textContent='مرحله '+upgrades[k];performance.power=1+upgrades.engine*.12+upgrades.turbo*.22;performance.top=1+upgrades.gearbox*.12+upgrades.turbo*.08;performance.braking=1+upgrades.brakes*.18;performance.handling=1+upgrades.suspension*.1;}
 document.querySelectorAll('[data-upgrade]').forEach(b=>b.onclick=()=>{const k=b.dataset.upgrade;if(upgrades[k]<5){upgrades[k]++;refreshUpgrades();}else b.textContent='حداکثر ارتقا';});
 $('#applySettings').onclick=()=>{const q=$('#quality').value,fps=Number($('#fps').value);renderer.setPixelRatio(Math.min(devicePixelRatio,q==='low'?.65:q==='medium'?1:q==='high'?1.3:1.6));renderer.shadowMap.enabled=q!=='low';renderer.shadowMap.type=q==='ultra'?THREE.PCFSoftShadowMap:THREE.BasicShadowMap;window.__fps=fps;renderer.setSize(innerWidth,innerHeight);openPanel('#mainPanel');};
