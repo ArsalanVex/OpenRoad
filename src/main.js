@@ -74,7 +74,7 @@ function buildModelOptions(){
  b.onchange=refresh;refresh();
  m.onchange=()=>{const v=brands[b.value].find(x=>x[0]===m.value);document.querySelector('#carStats').innerHTML='<div class="choice">قدرت<br><b>'+Math.round(v[1]*100)+'</b></div><div class="choice">فرمان‌پذیری<br><b>'+Math.round(v[2]*100)+'</b></div>';};
  m.onchange();
- document.querySelector('#selectCar').onclick=()=>{const v=brands[b.value].find(x=>x[0]===m.value);selected={brand:b.value,model:v[0],power:v[1],handling:v[2],color:v[3]};chooseCar();hidePanels();};
+ document.querySelector('#selectCar').onclick=()=>{const v=brands[b.value].find(x=>x[0]===m.value);selected={brand:b.value,model:v[0],power:v[1],handling:v[2],color:v[3]};chooseCar();show('#mainPanel');};
 }
 buildModelOptions();
 function show(id){document.querySelectorAll('.panel').forEach(p=>p.style.display='none');document.querySelector(id).style.display='flex';menuOpen=true;document.querySelector('#driveHud').style.display='none';isDriving=false;}
