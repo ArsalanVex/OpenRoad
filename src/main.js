@@ -2,14 +2,15 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 
 const root=document.querySelector('#game');
 const brands={
- Auron:[['S4 Sport',1,1,'#1765d1'],['GT-RS',1.22,.92,'#c52d25'],['Urban X',.88,1.12,'#333b43']],
- Veloce:[['Corsa',.92,1.18,'#d59b23'],['Strada V8',1.28,.88,'#9f1717'],['Spider',1.12,1.06,'#16885a']],
- Nord:[['Aero',.96,1.1,'#aab5bd'],['Rally X',1.08,1.16,'#d8c62b'],['Touring',.9,1.02,'#27303b']],
- Kairo:[['Sultan',1.15,.95,'#22252b'],['LX',.86,1.08,'#713c91']],
- Raven:[['R9',1.3,.9,'#17191c'],['Vantage',1.06,1.08,'#167c85']]
+ 'Lamborghini':[['Aventador',1.35,.86,'#e3b91b'],['Huracán',1.2,1.02,'#c72c25'],['Urus',1.05,1.1,'#263b4a']],
+ 'Iran Khodro':[['Samand LX',.9,.92,'#d9dce0'],['Dena Plus',.98,1,'#243b55'],['Peugeot 405',.82,.88,'#aeb4bb']],
+ 'Porsche':[['911 Carrera',1.18,1.2,'#b52c25'],['Cayenne',1.05,1.05,'#202326'],['Taycan',1.24,1.12,'#7c8e9b']],
+ 'BMW':[['M3',1.22,1.12,'#2364a5'],['M5',1.28,1.05,'#25282b'],['X5',1.08,1.08,'#a9adb1']],
+ 'Mercedes-Benz':[['AMG GT',1.3,1.1,'#33383d'],['C-Class',.98,1.02,'#b7b9ba'],['G-Class',1.02,.92,'#586b54']],
+ 'Toyota':[['Supra',1.16,1.12,'#d63b22'],['Land Cruiser',1.02,.9,'#c6c1b6'],['Camry',.94,1.04,'#d7d9dc']]
 };
-let selected={brand:'Auron',model:'S4 Sport',power:1,handling:1,color:'#1765d1'};
-let gas=0,brake=0,steer=0,speed=0,yaw=0,cockpit=true,menuOpen=true;
+let selected={brand:'Lamborghini',model:'Aventador',power:1.35,handling:.86,color:'#e3b91b'};
+let gas=0,brake=0,steer=0,speed=0,yaw=0,cockpit=false,menuOpen=true,isDriving=false;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9dbdc9);scene.fog=new THREE.Fog(0x9dbdc9,170,760);
 const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.08,1200);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -64,7 +65,7 @@ box(cabin,.12,.48,.12,0,1.16,.65,mat('#222a2e'));
 const cockpitAnchor=new THREE.Object3D();cockpitAnchor.position.set(0,1.53,.65);car.add(cockpitAnchor);
 let cameraMode=true;
 function chooseCar(){
- carPaint.color.set(selected.color);document.querySelector('#carname').textContent=selected.brand+' '+selected.model;
+ carPaint.color.set(selected.color);document.querySelector('#carname').textContent=selected.model;document.querySelector('#brandname').textContent=selected.brand;document.querySelector('#menuCar').textContent=selected.model;document.querySelector('#menuBrand').textContent=selected.brand;
 }
 function buildModelOptions(){
  const b=document.querySelector('#brand'),m=document.querySelector('#model');
@@ -76,19 +77,25 @@ function buildModelOptions(){
  document.querySelector('#selectCar').onclick=()=>{const v=brands[b.value].find(x=>x[0]===m.value);selected={brand:b.value,model:v[0],power:v[1],handling:v[2],color:v[3]};chooseCar();hidePanels();};
 }
 buildModelOptions();
-function show(id){document.querySelectorAll('.panel').forEach(p=>p.style.display='none');document.querySelector(id).style.display='flex';menuOpen=true;}
+function show(id){document.querySelectorAll('.panel').forEach(p=>p.style.display='none');document.querySelector(id).style.display='flex';menuOpen=true;document.querySelector('#driveHud').style.display='none';isDriving=false;}
 function hidePanels(){document.querySelectorAll('.panel').forEach(p=>p.style.display='none');menuOpen=false;}
-document.querySelector('#driveBtn').onclick=hidePanels;
+function startDriving(){hidePanels();isDriving=true;cockpit=true;document.querySelector('#driveHud').style.display='block';}
+document.querySelector('#driveBtn').onclick=startDriving;
 document.querySelector('#garageBtn').onclick=()=>show('#garagePanel');
 document.querySelector('#settingsBtn').onclick=()=>show('#settingsPanel');
-document.querySelectorAll('.back').forEach(b=>b.onclick=()=>show('#mainPanel'));
-document.querySelector('#menuBtn').onclick=()=>show('#mainPanel');
+document.querySelector('#settingsTab').onclick=()=>show('#settingsPanel');
+document.querySelector('#settingsBack').onclick=()=>show('#mainPanel');
+document.querySelector('#backHome').onclick=()=>show('#settingsPanel');
+document.querySelector('#garageBack').onclick=()=>show('#mainPanel');
+document.querySelector('#menuBtn')?.addEventListener('click',()=>show('#mainPanel'));
+document.querySelector('#pauseBtn').onclick=()=>show('#mainPanel');
 document.querySelector('#cameraBtn').onclick=()=>{cockpit=!cockpit;};
+document.querySelector('#resetBtn').onclick=()=>{car.position.set(0,0,0);car.rotation.y=0;yaw=0;speed=0;};
 document.querySelector('#applySettings').onclick=()=>{
  const q=document.querySelector('#quality').value, fps=Number(document.querySelector('#fps').value);
  renderer.setPixelRatio(Math.min(devicePixelRatio,q==='low'?.75:q==='medium'?1:q==='high'?1.5:2));
  renderer.shadowMap.enabled=q!=='low';renderer.shadowMap.type=q==='ultra'?THREE.PCFSoftShadowMap:THREE.BasicShadowMap;
- renderer.setSize(innerWidth,innerHeight);renderer.info.autoReset=true;window.__fps=fps;hidePanels();
+ renderer.setSize(innerWidth,innerHeight);renderer.info.autoReset=true;window.__fps=fps;show('#mainPanel');
 };
 function bindHold(id,down,up){const el=document.querySelector(id);el.addEventListener('pointerdown',e=>{e.preventDefault();down();el.setPointerCapture(e.pointerId);});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,e=>{e.preventDefault();up();}));}
 bindHold('#gas',()=>gas=1,()=>gas=0);bindHold('#brake',()=>brake=1,()=>brake=0);bindHold('#left',()=>steer=-1,()=>{if(steer<0)steer=0;});bindHold('#right',()=>steer=1,()=>{if(steer>0)steer=0;});
@@ -103,12 +110,21 @@ function animate(now){
  car.rotation.y=yaw;car.position.x+=Math.sin(yaw)*speed*dt;car.position.z+=Math.cos(yaw)*speed*dt;
  wheels.forEach(w=>w.rotation.x+=speed*dt*1.7);
  let desiredPos,desiredLook;
- if(cockpit){desiredPos=cockpitAnchor.getWorldPosition(new THREE.Vector3());desiredLook=desiredPos.clone().add(new THREE.Vector3(Math.sin(yaw),-.02,Math.cos(yaw)).multiplyScalar(15));}
- else{desiredPos=car.position.clone().add(new THREE.Vector3(-Math.sin(yaw)*7,3.2,-Math.cos(yaw)*7));desiredLook=car.position.clone().add(new THREE.Vector3(0,1,0));}
+ if(!isDriving){desiredPos=car.position.clone().add(new THREE.Vector3(7,4,8));desiredLook=car.position.clone().add(new THREE.Vector3(0,1,0));}
+ else if(cockpit){desiredPos=cockpitAnchor.getWorldPosition(new THREE.Vector3());desiredLook=desiredPos.clone().add(new THREE.Vector3(Math.sin(yaw),-.02,Math.cos(yaw)).multiplyScalar(15));}
+ else{desiredPos=car.position.clone().add(new THREE.Vector3(-Math.sin(yaw)*8,3.6,-Math.cos(yaw)*8));desiredLook=car.position.clone().add(new THREE.Vector3(0,1,0));}
  camera.position.lerp(desiredPos,1-Math.exp(-dt*8));camera.lookAt(desiredLook);
- document.querySelector('#speed').textContent=Math.round(Math.abs(speed)*3.6);
+ const speedEl=document.querySelector('#speed');if(speedEl)speedEl.textContent=Math.round(Math.abs(speed)*3.6);
  renderer.render(scene,camera);
 }
 requestAnimationFrame(animate);
+chooseCar();show('#mainPanel');
+// Simple showroom carousel and model navigation.
+let carIndex=0;const carEntries=Object.entries(brands);
+function pickEntry(dir){carIndex=(carIndex+dir+carEntries.length)%carEntries.length;const [brand,models]=carEntries[carIndex];const b=document.querySelector('#brand'),m=document.querySelector('#model');b.value=brand;b.dispatchEvent(new Event('change'));m.value=models[0][0];m.dispatchEvent(new Event('change'));}
+document.querySelector('#prevCar').onclick=()=>pickEntry(-1);document.querySelector('#nextCar').onclick=()=>pickEntry(1);
+document.querySelector('#prevModel').onclick=()=>{const m=document.querySelector('#model');m.selectedIndex=(m.selectedIndex-1+m.options.length)%m.options.length;m.dispatchEvent(new Event('change'));};
+document.querySelector('#nextModel').onclick=()=>{const m=document.querySelector('#model');m.selectedIndex=(m.selectedIndex+1)%m.options.length;m.dispatchEvent(new Event('change'));};
+document.querySelector('#tuningBtn').onclick=()=>show('#settingsPanel');document.querySelector('#customBtn').onclick=()=>show('#garagePanel');
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
