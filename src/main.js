@@ -1,130 +1,104 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
-const root=document.querySelector('#game');
-const brands={
- 'Lamborghini':[['Aventador',1.35,.86,'#e3b91b'],['Huracán',1.2,1.02,'#c72c25'],['Urus',1.05,1.1,'#263b4a']],
- 'Iran Khodro':[['Samand LX',.9,.92,'#d9dce0'],['Dena Plus',.98,1,'#243b55'],['Peugeot 405',.82,.88,'#aeb4bb']],
- 'Porsche':[['911 Carrera',1.18,1.2,'#b52c25'],['Cayenne',1.05,1.05,'#202326'],['Taycan',1.24,1.12,'#7c8e9b']],
- 'BMW':[['M3',1.22,1.12,'#2364a5'],['M5',1.28,1.05,'#25282b'],['X5',1.08,1.08,'#a9adb1']],
- 'Mercedes-Benz':[['AMG GT',1.3,1.1,'#33383d'],['C-Class',.98,1.02,'#b7b9ba'],['G-Class',1.02,.92,'#586b54']],
- 'Toyota':[['Supra',1.16,1.12,'#d63b22'],['Land Cruiser',1.02,.9,'#c6c1b6'],['Camry',.94,1.04,'#d7d9dc']]
-};
-let selected={brand:'Lamborghini',model:'Aventador',power:1.35,handling:.86,color:'#e3b91b'};
-let gas=0,brake=0,steer=0,speed=0,yaw=0,cockpit=false,menuOpen=true,isDriving=false;
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x9dbdc9);scene.fog=new THREE.Fog(0x9dbdc9,170,760);
-const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.08,1200);
+const $=s=>document.querySelector(s), root=$('#game');
+const catalog=[
+ {brand:'Iran Khodro',logo:'IK',model:'Samand LX',kind:'sedan',url:'https://mint.gg/free-3d-models/download/black-car.glb',power:210,handling:68,color:'#dfe4e8'},
+ {brand:'Iran Khodro',logo:'IK',model:'Dena Plus',kind:'sedan',url:'https://mint.gg/free-3d-models/download/realistic-modern-car.glb',power:215,handling:72,color:'#263e5c'},
+ {brand:'Iran Khodro',logo:'IK',model:'Peugeot 405',kind:'classic',url:'https://mint.gg/free-3d-models/download/two-door-sedan.glb',power:160,handling:62,color:'#aeb5bd'},
+ {brand:'Lamborghini',logo:'L',model:'Aventador',kind:'sport',url:'https://mint.gg/free-3d-models/download/gold-sports-car.glb',power:740,handling:86,color:'#e6bd20'},
+ {brand:'Lamborghini',logo:'L',model:'Huracán',kind:'sport',url:'https://mint.gg/free-3d-models/download/supercar.glb',power:610,handling:88,color:'#c92b23'},
+ {brand:'Porsche',logo:'P',model:'911 Carrera',kind:'sport',url:'https://mint.gg/free-3d-models/download/supercar.glb',power:385,handling:91,color:'#b52b25'},
+ {brand:'BMW',logo:'B',model:'M3',kind:'sport',url:'https://mint.gg/free-3d-models/download/gold-sports-car.glb',power:510,handling:84,color:'#2364a5'},
+ {brand:'Mercedes-Benz',logo:'M',model:'AMG GT',kind:'sport',url:'https://mint.gg/free-3d-models/download/supercar.glb',power:585,handling:82,color:'#30363b'},
+ {brand:'Toyota',logo:'T',model:'Supra',kind:'sport',url:'https://mint.gg/free-3d-models/download/gold-sports-car.glb',power:382,handling:83,color:'#d63b22'}
+];
+let carIndex=0, selected=catalog[0], loadedCar=null, carGroup=new THREE.Group(), wheelDecor=[];
+let gas=0,brake=0,steer=0,speed=0,yaw=0,cockpit=false,isDriving=false;
+let config={traffic:'off',weather:'sun',time:'day'};
+let custom={paint:'#dfe4e8',glass:'#18232d',rim:'#c6cbd0',rimStyle:'sport',light:'#fff4d6',height:0};
+let upgrades={engine:0,turbo:0,brakes:0,suspension:0,gearbox:0};
+let performance={power:1,braking:1,handling:1,top:1};
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9dbdc9);scene.fog=new THREE.Fog(0x9dbdc9,160,850);
+const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,1800);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xe4f5ff,0x59644b,2));
-const sun=new THREE.DirectionalLight(0xffedcf,2.2);sun.position.set(-90,140,60);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
-const mat=(color,rough=.8)=>new THREE.MeshStandardMaterial({color,roughness:rough});
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(1800,1800),mat('#6c895e'));ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
+const hemi=new THREE.HemisphereLight(0xe4f5ff,0x59644b,2.1);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffedcf,2.3);sun.position.set(-90,140,60);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+function box(p,w,h,d,x,y,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o;}
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(2200,2200),mat('#6c895e'));ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
 const roadMat=mat('#30383d'),lineMat=mat('#d7d2b8'),sideMat=mat('#999d99');
-function box(parent,w,h,d,x,y,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
-function makeCity(){
- // Large connected grid: broad avenues, blocks, sidewalks, street trees and varied buildings.
- for(let i=-5;i<=5;i++){
-  const p=i*105;
-  const r1=new THREE.Mesh(new THREE.PlaneGeometry(22,1100),roadMat);r1.rotation.x=-Math.PI/2;r1.position.set(p,.015,0);scene.add(r1);
-  const r2=new THREE.Mesh(new THREE.PlaneGeometry(1100,22),roadMat);r2.rotation.x=-Math.PI/2;r2.position.set(0,.02,p);scene.add(r2);
-  for(let n=-5;n<=5;n++){
-   const z=n*105;
-   box(scene,2,.05,1100,p+13,.05,0,sideMat);box(scene,2,.05,1100,p-13,.05,0,sideMat);
-   box(scene,1100,.05,2,0,.05,z+13,sideMat);box(scene,1100,.05,2,0,.05,z-13,sideMat);
-   if(i<5&&n<5)buildBlock(p+52.5,z+52.5);
-  }
- }
- // dashed lane markers
- for(let i=-5;i<=5;i++)for(let z=-540;z<540;z+=18){box(scene,.22,.025,7,i*105,.09,z,lineMat);box(scene,7,.025,.22,z,.09,i*105,lineMat);}
- // distant rolling hills
- for(let i=0;i<34;i++){const a=i/34*Math.PI*2;const h=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),mat(i%2?'#718b62':'#81966b'));h.position.set(Math.cos(a)*680,22,Math.sin(a)*680);h.scale.set(115,38,150);scene.add(h);}
-}
 function buildBlock(cx,cz){
- for(let k=0;k<4;k++){
-  const x=cx+(k%2?24:-24),z=cz+(k<2?-24:24),h=10+Math.random()*40,w=18+Math.random()*17,d=17+Math.random()*17;
-  const colors=['#9caaa9','#b5a995','#7d929b','#c0b9a8','#8d969b'];
-  const b=box(scene,w,h,d,x,h/2,z,mat(colors[Math.floor(Math.random()*colors.length)]));
-  for(let y=3;y<h-2;y+=4)for(let q=-1;q<=1;q++)box(scene,2.5,1.3,.08,x+q*5,y,z-d/2-.05,mat('#385361',.3));
-  if(Math.random()>.35){const trunk=box(scene,.7,3,.7,x+17,1.5,z+16,mat('#70553a'));const crown=new THREE.Mesh(new THREE.SphereGeometry(3.2,8,7),mat('#356343'));crown.position.set(x+17,4.2,z+16);scene.add(crown);}
- }
+ for(let k=0;k<4;k++){const x=cx+(k%2?24:-24),z=cz+(k<2?-24:24),h=10+Math.random()*38,w=18+Math.random()*17,d=17+Math.random()*17;
+ const colors=['#9caaa9','#b5a995','#7d929b','#c0b9a8','#8d969b'];box(scene,w,h,d,x,h/2,z,mat(colors[Math.floor(Math.random()*colors.length)]));
+ for(let y=3;y<h-2;y+=4)for(let q=-1;q<=1;q++)box(scene,2.5,1.3,.08,x+q*5,y,z-d/2-.05,mat('#385361',.3));
+ if(Math.random()>.35){box(scene,.7,3,.7,x+17,1.5,z+16,mat('#70553a'));const crown=new THREE.Mesh(new THREE.SphereGeometry(3.2,8,7),mat('#356343'));crown.position.set(x+17,4.2,z+16);scene.add(crown);}
+ }}
+function makeCity(){for(let i=-5;i<=5;i++){const p=i*105;const r1=new THREE.Mesh(new THREE.PlaneGeometry(22,1100),roadMat);r1.rotation.x=-Math.PI/2;r1.position.set(p,.015,0);scene.add(r1);const r2=new THREE.Mesh(new THREE.PlaneGeometry(1100,22),roadMat);r2.rotation.x=-Math.PI/2;r2.position.set(0,.02,p);scene.add(r2);
+ for(let n=-5;n<=5;n++){const z=n*105;box(scene,2,.05,1100,p+13,.05,0,sideMat);box(scene,2,.05,1100,p-13,.05,0,sideMat);box(scene,1100,.05,2,0,.05,z+13,sideMat);box(scene,1100,.05,2,0,.05,z-13,sideMat);if(i<5&&n<5)buildBlock(p+52.5,z+52.5);}}
+ for(let i=-5;i<=5;i++)for(let z=-540;z<540;z+=18){box(scene,.22,.025,7,i*105,.09,z,lineMat);box(scene,7,.025,.22,z,.09,i*105,lineMat);}
+ for(let i=0;i<34;i++){const a=i/34*Math.PI*2,h=22;const hill=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),mat(i%2?'#718b62':'#81966b'));hill.position.set(Math.cos(a)*680,h,Math.sin(a)*680);hill.scale.set(115,38,150);scene.add(hill);}
 }
 makeCity();
-
-const car=new THREE.Group();scene.add(car);
-let carPaint=mat(selected.color,.28);
-const carBody=box(car,1.9,.55,4.1,0,.72,0,carPaint);
-box(car,1.55,.72,1.95,0,1.32,-.22,mat('#263e4b',.25));
-box(car,1.7,.15,.65,0,1.05,1.48,mat('#151c20'));
-const wheels=[];
-for(const x of [-1,1])for(const z of [-1.35,1.35]){
- const w=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.24,16),mat('#171a1d'));w.rotation.z=Math.PI/2;w.position.set(x,.38,z);car.add(w);wheels.push(w);
+scene.add(carGroup);carGroup.position.set(0,0,0);
+const loader=new GLTFLoader();
+function fallbackCar(){const g=new THREE.Group();const bodyMat=mat(custom.paint,.27);const body=new THREE.Mesh(new THREE.SphereGeometry(1,32,20),bodyMat);body.scale.set(1.02,.38,2.05);body.position.y=.66;g.add(body);
+ const roof=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),mat('#18232d',.25));roof.scale.set(.73,.38,.9);roof.position.set(0,1.05,-.05);g.add(roof);
+ for(const x of [-.88,.88])for(const z of [-1.25,1.25]){const tire=new THREE.Mesh(new THREE.CylinderGeometry(.37,.37,.22,24),mat('#111315'));tire.rotation.z=Math.PI/2;tire.position.set(x,.38,z);g.add(tire);const rim=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.235,24),mat(custom.rim,.3));rim.rotation.z=Math.PI/2;rim.position.copy(tire.position);g.add(rim);}
+ return g;}
+function makeVertexPaint(mesh){const geo=mesh.geometry;geo.computeBoundingBox();const b=geo.boundingBox, p=geo.attributes.position;const colors=[];const h=b.max.y-b.min.y,w=b.max.x-b.min.x;const body=new THREE.Color(custom.paint),glass=new THREE.Color(custom.glass),tire=new THREE.Color('#151719'),lamp=new THREE.Color(custom.light);
+ for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),yn=(y-b.min.y)/h,xn=Math.abs(x)/(w/2);let c=body;
+ if(yn>.61&&xn<.82)c=glass;else if(yn<.25&&xn>.56)c=tire;else if(yn>.26&&((z>b.max.z*.83)||(z<b.min.z*.83))&&xn>.35)c=lamp;
+ colors.push(c.r,c.g,c.b);}
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ const material=new THREE.MeshStandardMaterial({vertexColors:true,metalness:.38,roughness:.31});
+ mesh.material=material;mesh.castShadow=true;mesh.receiveShadow=true;
 }
-const cabin=new THREE.Group();car.add(cabin);
-box(cabin,1.45,.12,.8,0,1.42,.25,mat('#101a20'));
-box(cabin,.12,.48,.12,0,1.16,.65,mat('#222a2e'));
-const cockpitAnchor=new THREE.Object3D();cockpitAnchor.position.set(0,1.53,.65);car.add(cockpitAnchor);
-let cameraMode=true;
-function chooseCar(){
- carPaint.color.set(selected.color);document.querySelector('#carname').textContent=selected.model;document.querySelector('#brandname').textContent=selected.brand;document.querySelector('#menuCar').textContent=selected.model;document.querySelector('#menuBrand').textContent=selected.brand;
+function addRimDecor(parent){wheelDecor.forEach(o=>parent.remove(o));wheelDecor=[];const positions=[[-.78,.42,1.25],[.78,.42,1.25],[-.78,.42,-1.25],[.78,.42,-1.25]];
+ for(const [x,y,z] of positions){const hub=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.035,custom.rimStyle==='multi'?24:custom.rimStyle==='classic'?8:12),mat(custom.rim,.24));hub.rotation.z=Math.PI/2;hub.position.set(x,y,z);parent.add(hub);wheelDecor.push(hub);}
 }
-function buildModelOptions(){
- const b=document.querySelector('#brand'),m=document.querySelector('#model');
- b.innerHTML=Object.keys(brands).map(x=>'<option>'+x+'</option>').join('');b.value=selected.brand;
- const refresh=()=>{m.innerHTML=brands[b.value].map(x=>'<option>'+x[0]+'</option>').join('');};
- b.onchange=refresh;refresh();
- m.onchange=()=>{const v=brands[b.value].find(x=>x[0]===m.value);document.querySelector('#carStats').innerHTML='<div class="choice">قدرت<br><b>'+Math.round(v[1]*100)+'</b></div><div class="choice">فرمان‌پذیری<br><b>'+Math.round(v[2]*100)+'</b></div>';};
- m.onchange();
- document.querySelector('#selectCar').onclick=()=>{const v=brands[b.value].find(x=>x[0]===m.value);selected={brand:b.value,model:v[0],power:v[1],handling:v[2],color:v[3]};chooseCar();show('#mainPanel');};
-}
-buildModelOptions();
-function show(id){document.querySelectorAll('.panel').forEach(p=>p.style.display='none');document.querySelector(id).style.display='flex';menuOpen=true;document.querySelector('#driveHud').style.display='none';isDriving=false;}
-function hidePanels(){document.querySelectorAll('.panel').forEach(p=>p.style.display='none');menuOpen=false;}
-function startDriving(){hidePanels();isDriving=true;cockpit=true;document.querySelector('#driveHud').style.display='block';}
-document.querySelector('#driveBtn').onclick=startDriving;
-document.querySelector('#garageBtn').onclick=()=>show('#garagePanel');
-document.querySelector('#settingsBtn').onclick=()=>show('#settingsPanel');
-document.querySelector('#settingsTab').onclick=()=>show('#settingsPanel');
-document.querySelector('#settingsBack').onclick=()=>show('#mainPanel');
-document.querySelector('#backHome').onclick=()=>show('#settingsPanel');
-document.querySelector('#garageBack').onclick=()=>show('#mainPanel');
-document.querySelector('#menuBtn')?.addEventListener('click',()=>show('#mainPanel'));
-document.querySelector('#pauseBtn').onclick=()=>show('#mainPanel');
-document.querySelector('#cameraBtn').onclick=()=>{cockpit=!cockpit;};
-document.querySelector('#resetBtn').onclick=()=>{car.position.set(0,0,0);car.rotation.y=0;yaw=0;speed=0;};
-document.querySelector('#applySettings').onclick=()=>{
- const q=document.querySelector('#quality').value, fps=Number(document.querySelector('#fps').value);
- renderer.setPixelRatio(Math.min(devicePixelRatio,q==='low'?.75:q==='medium'?1:q==='high'?1.5:2));
- renderer.shadowMap.enabled=q!=='low';renderer.shadowMap.type=q==='ultra'?THREE.PCFSoftShadowMap:THREE.BasicShadowMap;
- renderer.setSize(innerWidth,innerHeight);renderer.info.autoReset=true;window.__fps=fps;show('#mainPanel');
-};
-function bindHold(id,down,up){const el=document.querySelector(id);el.addEventListener('pointerdown',e=>{e.preventDefault();down();el.setPointerCapture(e.pointerId);});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,e=>{e.preventDefault();up();}));}
+function applyCustom(){if(loadedCar){loadedCar.traverse(o=>{if(o.isMesh)makeVertexPaint(o);});}addRimDecor(carGroup);}
+function normalizeModel(model){const b=new THREE.Box3().setFromObject(model),size=b.getSize(new THREE.Vector3()),center=b.getCenter(new THREE.Vector3());model.position.sub(center);const scale=4.2/Math.max(size.x,size.z);model.scale.setScalar(scale);const bb=new THREE.Box3().setFromObject(model);model.position.y-=bb.min.y-.04;model.rotation.y=Math.PI;return model;}
+function loadVehicle(entry){selected=entry;$('#carname').textContent=entry.model;$('#brandname').textContent=entry.brand;$('#captionModel').textContent=entry.model;$('#captionBrand').textContent=entry.brand;$('#brandLogo').textContent=entry.logo;$('#brandMark').textContent=entry.logo;$('#statSpeed').style.width=Math.min(96,entry.power/8)+'%';$('#statPower').style.width=Math.min(96,entry.power/8)+'%';$('#statHandling').style.width=entry.handling+'%';$('#statBrake').style.width=(65+upgrades.brakes*6)+'%';
+ if(loadedCar){carGroup.remove(loadedCar);loadedCar=null;}wheelDecor.forEach(o=>carGroup.remove(o));wheelDecor=[];
+ loader.load(entry.url,g=>{if(selected!==entry)return;loadedCar=normalizeModel(g.scene);carGroup.add(loadedCar);applyCustom();},undefined,()=>{if(selected!==entry)return;loadedCar=fallbackCar();carGroup.add(loadedCar);});}
+function updateCarUI(){const e=catalog[carIndex];$('#brandChoice').textContent=e.brand;$('#modelChoice').textContent=e.model;$('#showroomStatus').textContent=e.model+' · '+e.brand;}
+function selectCatalog(i){carIndex=(i+catalog.length)%catalog.length;selected=catalog[carIndex];custom.paint=selected.color;updateCarUI();loadVehicle(selected);}
+function openPanel(id){document.querySelectorAll('.panel').forEach(p=>p.classList.remove('show'));$(id).classList.add('show');$('#driveHud').style.display='none';isDriving=false;gas=brake=steer=0;}
+function closePanels(){document.querySelectorAll('.panel').forEach(p=>p.classList.remove('show'));isDriving=false;$('#driveHud').style.display='none';}
+$('#prevCar').onclick=()=>selectCatalog(carIndex-1);$('#nextCar').onclick=()=>selectCatalog(carIndex+1);$('#showroomBtn').onclick=$('#showroomTab').onclick=()=>{updateCarUI();openPanel('#showroomPanel');};
+$('#brandPrev').onclick=()=>{let b=catalog[carIndex].brand;let brands=[...new Set(catalog.map(x=>x.brand))],i=brands.indexOf(b);let next=brands[(i-1+brands.length)%brands.length];selectCatalog(catalog.findIndex(x=>x.brand===next));updateCarUI();};
+$('#brandNext').onclick=()=>{let b=catalog[carIndex].brand;let brands=[...new Set(catalog.map(x=>x.brand))],i=brands.indexOf(b);let next=brands[(i+1)%brands.length];selectCatalog(catalog.findIndex(x=>x.brand===next));updateCarUI();};
+$('#modelPrev').onclick=()=>{const group=catalog.map((x,i)=>({x,i})).filter(v=>v.x.brand===selected.brand);const n=group.findIndex(v=>v.i===carIndex);selectCatalog(group[(n-1+group.length)%group.length].i);updateCarUI();};
+$('#modelNext').onclick=()=>{const group=catalog.map((x,i)=>({x,i})).filter(v=>v.x.brand===selected.brand);const n=group.findIndex(v=>v.i===carIndex);selectCatalog(group[(n+1)%group.length].i);updateCarUI();};
+$('#confirmCar').onclick=()=>openPanel('#mainPanel');
+$('#startBtn').onclick=()=>openPanel('#startPanel');$('#customBtn').onclick=()=>openPanel('#customPanel');$('#upgradeBtn').onclick=()=>openPanel('#upgradePanel');$('#settingsBtn').onclick=()=>openPanel('#settingsPanel');
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>openPanel('#mainPanel'));
+document.querySelectorAll('.chip[data-group]').forEach(b=>b.onclick=()=>{const g=b.dataset.group;config[g]=b.dataset.value;document.querySelectorAll('.chip[data-group="'+g+'"]').forEach(x=>x.classList.toggle('active',x===b));});
+$('#enterDrive').onclick=()=>{closePanels();isDriving=true;cockpit=true;$('#driveHud').style.display='block';applyEnvironment();if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});};
+$('#cameraBtn').onclick=()=>cockpit=!cockpit;$('#pauseBtn').onclick=()=>openPanel('#mainPanel');$('#resetBtn').onclick=()=>{carGroup.position.set(0,0,0);carGroup.rotation.y=0;yaw=0;speed=0;};
+function applyEnvironment(){const night=config.time==='night';sun.intensity=night?.22:2.3;hemi.intensity=night?.35:2.1;scene.background=new THREE.Color(night?0x101a2d:config.weather==='fog'?0xb4bdc0:config.weather==='rain'?0x566879:config.weather==='snow'?0xbac7d1:0x9dbdc9);scene.fog.color.copy(scene.background);scene.fog.near=config.weather==='fog'?30:160;scene.fog.far=config.weather==='fog'?240:850;$('#driveNotice').textContent=(config.traffic==='on'?'ترافیک روشن':'ترافیک خاموش')+' · '+({sun:'آفتابی',rain:'بارانی',snow:'برفی',fog:'مه‌آلود'}[config.weather])+' · '+(night?'شب':'روز');}
+const colors=['#e7e9ec','#111315','#c52222','#1757a5','#f0c51e','#1e824c','#777b80','#f07824','#7b3a94'];
+function fillSwatches(id,arr,callback){const el=$(id);el.innerHTML='';arr.forEach((c,i)=>{const b=document.createElement('button');b.className='swatch';b.style.background=c;b.title=c;b.onclick=()=>{el.querySelectorAll('.swatch').forEach(x=>x.style.outline='none');b.style.outline='3px solid #ff9a19';callback(c);};el.append(b);if(i===0)b.click();});}
+fillSwatches('#paintSwatches',colors,c=>custom.paint=c);fillSwatches('#rimSwatches',['#d5d8db','#111315','#d7a72b','#a52b2b','#2872a9'],c=>custom.rim=c);
+document.querySelectorAll('[data-glass]').forEach(b=>b.onclick=()=>{custom.glass=b.dataset.glass;document.querySelectorAll('[data-glass]').forEach(x=>x.classList.toggle('active',x===b));});
+document.querySelectorAll('[data-rim]').forEach(b=>b.onclick=()=>{custom.rimStyle=b.dataset.rim;document.querySelectorAll('[data-rim]').forEach(x=>x.classList.toggle('active',x===b));});
+document.querySelectorAll('[data-light]').forEach(b=>b.onclick=()=>{custom.light=b.dataset.light;document.querySelectorAll('[data-light]').forEach(x=>x.classList.toggle('active',x===b));});
+$('#rideHeight').oninput=e=>custom.height=Number(e.target.value)/100;
+$('#saveCustom').onclick=()=>{carGroup.position.y=custom.height;applyCustom();openPanel('#mainPanel');};
+function refreshUpgrades(){for(const k of Object.keys(upgrades))$('#'+k+'Level').textContent='مرحله '+upgrades[k];performance.power=1+upgrades.engine*.12+upgrades.turbo*.22;performance.top=1+upgrades.gearbox*.12+upgrades.turbo*.08;performance.braking=1+upgrades.brakes*.18;performance.handling=1+upgrades.suspension*.1;}
+document.querySelectorAll('[data-upgrade]').forEach(b=>b.onclick=()=>{const k=b.dataset.upgrade;if(upgrades[k]<5){upgrades[k]++;refreshUpgrades();}else b.textContent='حداکثر ارتقا';});
+$('#applySettings').onclick=()=>{const q=$('#quality').value,fps=Number($('#fps').value);renderer.setPixelRatio(Math.min(devicePixelRatio,q==='low'?.65:q==='medium'?1:q==='high'?1.3:1.6));renderer.shadowMap.enabled=q!=='low';renderer.shadowMap.type=q==='ultra'?THREE.PCFSoftShadowMap:THREE.BasicShadowMap;window.__fps=fps;renderer.setSize(innerWidth,innerHeight);openPanel('#mainPanel');};
+function bindHold(id,down,up){const el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();down();el.setPointerCapture(e.pointerId);});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,e=>{e.preventDefault();up();}));}
 bindHold('#gas',()=>gas=1,()=>gas=0);bindHold('#brake',()=>brake=1,()=>brake=0);bindHold('#left',()=>steer=-1,()=>{if(steer<0)steer=0;});bindHold('#right',()=>steer=1,()=>{if(steer>0)steer=0;});
-addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='w')gas=1;if(e.key==='ArrowDown'||e.key==='s')brake=1;if(e.key==='ArrowLeft'||e.key==='a')steer=-1;if(e.key==='ArrowRight'||e.key==='d')steer=1;if(e.key==='Escape')show('#mainPanel');if(e.key.toLowerCase()==='c')cockpit=!cockpit;});
+addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='w')gas=1;if(e.key==='ArrowDown'||e.key==='s')brake=1;if(e.key==='ArrowLeft'||e.key==='a')steer=-1;if(e.key==='ArrowRight'||e.key==='d')steer=1;if(e.key==='Escape')openPanel('#mainPanel');if(e.key.toLowerCase()==='c')cockpit=!cockpit;});
 addEventListener('keyup',e=>{if(['ArrowUp','w'].includes(e.key))gas=0;if(['ArrowDown','s'].includes(e.key))brake=0;if(['ArrowLeft','a','ArrowRight','d'].includes(e.key))steer=0;});
-let last=performance.now(),displaySpeed=0;
-function animate(now){
- requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;
- const accel=gas*18*selected.power-brake*27-Math.sign(speed)*Math.abs(speed)*.34;
- speed=THREE.MathUtils.clamp(speed+accel*dt,-9,48*selected.power);
- yaw+=steer*speed*.0065*selected.handling*dt;
- car.rotation.y=yaw;car.position.x+=Math.sin(yaw)*speed*dt;car.position.z+=Math.cos(yaw)*speed*dt;
- wheels.forEach(w=>w.rotation.x+=speed*dt*1.7);
- let desiredPos,desiredLook;
- if(!isDriving){desiredPos=car.position.clone().add(new THREE.Vector3(7,4,8));desiredLook=car.position.clone().add(new THREE.Vector3(0,1,0));}
- else if(cockpit){desiredPos=cockpitAnchor.getWorldPosition(new THREE.Vector3());desiredLook=desiredPos.clone().add(new THREE.Vector3(Math.sin(yaw),-.02,Math.cos(yaw)).multiplyScalar(15));}
- else{desiredPos=car.position.clone().add(new THREE.Vector3(-Math.sin(yaw)*8,3.6,-Math.cos(yaw)*8));desiredLook=car.position.clone().add(new THREE.Vector3(0,1,0));}
- camera.position.lerp(desiredPos,1-Math.exp(-dt*8));camera.lookAt(desiredLook);
- const speedEl=document.querySelector('#speed');if(speedEl)speedEl.textContent=Math.round(Math.abs(speed)*3.6);
- renderer.render(scene,camera);
-}
-requestAnimationFrame(animate);
-chooseCar();show('#mainPanel');
-// Simple showroom carousel and model navigation.
-let carIndex=0;const carEntries=Object.entries(brands);
-function pickEntry(dir){carIndex=(carIndex+dir+carEntries.length)%carEntries.length;const [brand,models]=carEntries[carIndex];const b=document.querySelector('#brand'),m=document.querySelector('#model');b.value=brand;b.dispatchEvent(new Event('change'));m.value=models[0][0];m.dispatchEvent(new Event('change'));}
-document.querySelector('#prevCar').onclick=()=>pickEntry(-1);document.querySelector('#nextCar').onclick=()=>pickEntry(1);
-document.querySelector('#prevModel').onclick=()=>{const m=document.querySelector('#model');m.selectedIndex=(m.selectedIndex-1+m.options.length)%m.options.length;m.dispatchEvent(new Event('change'));};
-document.querySelector('#nextModel').onclick=()=>{const m=document.querySelector('#model');m.selectedIndex=(m.selectedIndex+1)%m.options.length;m.dispatchEvent(new Event('change'));};
-document.querySelector('#tuningBtn').onclick=()=>show('#settingsPanel');document.querySelector('#customBtn').onclick=()=>show('#garagePanel');
+let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;
+ const maxSpeed=48*performance.top;const accel=gas*18*performance.power*selected.power/210-brake*27*performance.braking-Math.sign(speed)*Math.abs(speed)*.34;speed=THREE.MathUtils.clamp(speed+accel*dt,-9,maxSpeed);
+ yaw+=steer*speed*.0065*(selected.handling/70)*performance.handling*dt;carGroup.rotation.y=yaw;carGroup.position.x+=Math.sin(yaw)*speed*dt;carGroup.position.z+=Math.cos(yaw)*speed*dt;
+ let desiredPos,look;if(!isDriving){desiredPos=carGroup.position.clone().add(new THREE.Vector3(7,3.8,8));look=carGroup.position.clone().add(new THREE.Vector3(0,.8,0));}else if(cockpit){desiredPos=carGroup.localToWorld(new THREE.Vector3(0,1.35,.2));look=desiredPos.clone().add(new THREE.Vector3(Math.sin(yaw),-.02,Math.cos(yaw)).multiplyScalar(15));}else{desiredPos=carGroup.position.clone().add(new THREE.Vector3(-Math.sin(yaw)*8,3.2,-Math.cos(yaw)*8));look=carGroup.position.clone().add(new THREE.Vector3(0,1,0));}
+ camera.position.lerp(desiredPos,1-Math.exp(-dt*7));camera.lookAt(look);$('#speed').textContent=Math.round(Math.abs(speed)*3.6);renderer.render(scene,camera);}
+requestAnimationFrame(animate);loadVehicle(selected);updateCarUI();refreshUpgrades();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
